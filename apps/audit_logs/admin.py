@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from apps.accounts.models import RoleChoices
 from apps.audit_logs.models import AuditLog
 
 
@@ -21,9 +22,15 @@ class AuditLogAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return False
 
+    def has_module_permission(self, request):
+        return request.user.is_authenticated and request.user.role == RoleChoices.ADMIN
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
     def has_change_permission(self, request, obj=None):
         if obj is None:
-            return super().has_change_permission(request, obj)
+            return self.has_module_permission(request)
         return False
 
     def has_delete_permission(self, request, obj=None):

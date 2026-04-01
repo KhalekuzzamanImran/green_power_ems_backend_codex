@@ -1,0 +1,201 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  .dashboard-shell {
+    display: grid;
+    gap: 24px;
+  }
+  .dashboard-hero {
+    background: linear-gradient(135deg, #113f67 0%, #1f7a8c 100%);
+    color: #fff;
+    border-radius: 18px;
+    padding: 28px;
+    box-shadow: 0 16px 30px rgba(17, 63, 103, 0.18);
+  }
+  .dashboard-hero p {
+    max-width: 70ch;
+    color: rgba(255, 255, 255, 0.82);
+    margin: 10px 0 0;
+  }
+  .dashboard-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+  }
+  .dashboard-card {
+    background: #fff;
+    border: 1px solid #d9e2ec;
+    border-radius: 16px;
+    padding: 18px;
+    text-decoration: none;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  }
+  .dashboard-card strong {
+    display: block;
+    font-size: 1.9rem;
+    color: #102a43;
+    margin: 8px 0 4px;
+  }
+  .dashboard-card span {
+    color: #486581;
+    font-size: 0.92rem;
+  }
+  .dashboard-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 20px;
+  }
+  .dashboard-panel {
+    background: #fff;
+    border: 1px solid #d9e2ec;
+    border-radius: 16px;
+    padding: 18px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  }
+  .dashboard-panel h2 {
+    margin-top: 0;
+    margin-bottom: 14px;
+    color: #102a43;
+  }
+  .dashboard-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .dashboard-table th,
+  .dashboard-table td {
+    padding: 10px 8px;
+    border-bottom: 1px solid #e6edf3;
+    text-align: left;
+    vertical-align: top;
+  }
+  .dashboard-table th {
+    color: #486581;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .muted {
+    color: #7b8794;
+  }
+  @media (max-width: 960px) {
+    .dashboard-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-shell">
+  <section class="dashboard-hero">
+    <h1>{{ dashboard_title }}</h1>
+    <p>
+      {% if request.user.role == "ADMIN" %}
+      Review platform-wide client operations, device telemetry, threshold changes, and audit activity from one control point.
+      {% else %}
+      Monitor the clients assigned to your O&amp;M portfolio, check telemetry freshness, and act on thresholds without leaving the admin console.
+      {% endif %}
+    </p>
+  </section>
+
+  <section class="dashboard-cards">
+    {% for card in dashboard_cards %}
+    <a class="dashboard-card" href="{{ card.url }}">
+      <span>{{ card.label }}</span>
+      <strong>{{ card.value }}</strong>
+      <span>{{ card.hint }}</span>
+    </a>
+    {% endfor %}
+  </section>
+
+  <section class="dashboard-grid">
+    <div class="dashboard-panel">
+      <h2>Client Health Snapshot</h2>
+      <table class="dashboard-table">
+        <thead>
+          <tr>
+            <th>Client</th>
+            <th>Code</th>
+            <th>Devices</th>
+            <th>Latest Telemetry</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in client_health_rows %}
+          <tr>
+            <td>{{ row.site_name }}</td>
+            <td>{{ row.code }}</td>
+            <td>{{ row.device_count }}</td>
+            <td>
+              {% if row.latest_data_at %}
+              {{ row.latest_data_at|date:"Y-m-d H:i" }}
+              {% else %}
+              <span class="muted">No telemetry</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="4" class="muted">No client records are in scope for this role.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="dashboard-panel">
+      <h2>Recent Telemetry</h2>
+      <table class="dashboard-table">
+        <thead>
+          <tr>
+            <th>Topic</th>
+            <th>Device</th>
+            <th>Recorded</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in latest_topic_data %}
+          <tr>
+            <td>{{ item.topic.code }}</td>
+            <td>{{ item.topic.device.serial_number }}</td>
+            <td>{{ item.recorded_at|date:"Y-m-d H:i" }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="3" class="muted">No telemetry has been recorded yet.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if recent_logs %}
+  <section class="dashboard-panel">
+    <h2>Recent Audit Activity</h2>
+    <table class="dashboard-table">
+      <thead>
+        <tr>
+          <th>Action</th>
+          <th>Target</th>
+          <th>Actor</th>
+          <th>When</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in recent_logs %}
+        <tr>
+          <td>{{ log.action }}</td>
+          <td>{{ log.target_type }} {{ log.target_id }}</td>
+          <td>{% if log.actor %}{{ log.actor.username }}{% else %}<span class="muted">System</span>{% endif %}</td>
+          <td>{{ log.created_at|date:"Y-m-d H:i" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
