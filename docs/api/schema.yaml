@@ -200,13 +200,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TokenObtainPair'
+              $ref: '#/components/schemas/AuditTokenObtainPair'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/TokenObtainPair'
+              $ref: '#/components/schemas/AuditTokenObtainPair'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/TokenObtainPair'
+              $ref: '#/components/schemas/AuditTokenObtainPair'
         required: true
       responses:
         '200':
@@ -917,7 +917,7 @@ paths:
         schema:
           type: string
           format: uuid
-        description: A UUID string identifying this topic data.
+        description: A UUID string identifying this Device data.
         required: true
       tags:
       - topic-data
@@ -980,7 +980,7 @@ paths:
         schema:
           type: string
           format: uuid
-        description: A UUID string identifying this topic.
+        description: A UUID string identifying this Device state.
         required: true
       tags:
       - topics
@@ -1001,7 +1001,7 @@ paths:
         schema:
           type: string
           format: uuid
-        description: A UUID string identifying this topic.
+        description: A UUID string identifying this Device state.
         required: true
       tags:
       - topics
@@ -1034,7 +1034,7 @@ paths:
         schema:
           type: string
           format: uuid
-        description: A UUID string identifying this topic.
+        description: A UUID string identifying this Device state.
         required: true
       tags:
       - topics
@@ -1066,7 +1066,7 @@ paths:
         schema:
           type: string
           format: uuid
-        description: A UUID string identifying this topic.
+        description: A UUID string identifying this Device state.
         required: true
       tags:
       - topics
@@ -1084,7 +1084,7 @@ paths:
         schema:
           type: string
           format: uuid
-        description: A UUID string identifying this topic.
+        description: A UUID string identifying this Device state.
         required: true
       tags:
       - topics
@@ -1106,7 +1106,7 @@ paths:
         schema:
           type: string
           format: uuid
-        description: A UUID string identifying this topic.
+        description: A UUID string identifying this Device state.
         required: true
       tags:
       - topics
@@ -1476,6 +1476,18 @@ components:
       - target_id
       - target_type
       - updated_at
+    AuditTokenObtainPair:
+      type: object
+      properties:
+        username:
+          type: string
+          writeOnly: true
+        password:
+          type: string
+          writeOnly: true
+      required:
+      - password
+      - username
     Client:
       type: object
       properties:
@@ -2087,26 +2099,6 @@ components:
         * `ADMIN` - Admin
         * `OM` - O&M
         * `CLIENT` - Client
-    TokenObtainPair:
-      type: object
-      properties:
-        username:
-          type: string
-          writeOnly: true
-        password:
-          type: string
-          writeOnly: true
-        access:
-          type: string
-          readOnly: true
-        refresh:
-          type: string
-          readOnly: true
-      required:
-      - access
-      - password
-      - refresh
-      - username
     TokenRefresh:
       type: object
       properties:

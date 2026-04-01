@@ -22,12 +22,28 @@
       "value": "http://127.0.0.1:8000"
     },
     {
-      "key": "username",
+      "key": "admin_username",
+      "value": "admin_demo"
+    },
+    {
+      "key": "admin_password",
+      "value": "ChangeMe123!"
+    },
+    {
+      "key": "om_username",
+      "value": "om_demo"
+    },
+    {
+      "key": "om_password",
+      "value": "ChangeMe123!"
+    },
+    {
+      "key": "client_username",
       "value": "client_grid_management"
     },
     {
-      "key": "password",
-      "value": "ReactDemo123!"
+      "key": "client_password",
+      "value": "ChangeMe123!"
     },
     {
       "key": "access_token",
@@ -60,6 +76,22 @@
     {
       "key": "dashboard_scope",
       "value": "MANAGEMENT"
+    },
+    {
+      "key": "user_role_filter",
+      "value": "CLIENT"
+    },
+    {
+      "key": "audit_action",
+      "value": "LOGIN"
+    },
+    {
+      "key": "audit_target_type",
+      "value": "User"
+    },
+    {
+      "key": "audit_target_id",
+      "value": ""
     }
   ],
   "item": [
@@ -67,7 +99,7 @@
       "name": "Auth",
       "item": [
         {
-          "name": "Login",
+          "name": "Login As Admin",
           "event": [
             {
               "listen": "test",
@@ -94,7 +126,97 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}"
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login",
+                ""
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login As OM",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data.access) pm.collectionVariables.set('access_token', data.access);",
+                  "if (data.refresh) pm.collectionVariables.set('refresh_token', data.refresh);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{om_username}}\",\n  \"password\": \"{{om_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login",
+                ""
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login As Client",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data.access) pm.collectionVariables.set('access_token', data.access);",
+                  "if (data.refresh) pm.collectionVariables.set('refresh_token', data.refresh);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{client_username}}\",\n  \"password\": \"{{client_password}}\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/v1/auth/login/",
@@ -184,6 +306,24 @@
     {
       "name": "Client Flow",
       "item": [
+        {
+          "name": "Clients List",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/clients/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "clients",
+                ""
+              ]
+            }
+          }
+        },
         {
           "name": "My Clients",
           "event": [
@@ -291,6 +431,73 @@
                   "key": "scope",
                   "value": "{{dashboard_scope}}"
                 }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "API Docs",
+      "item": [
+        {
+          "name": "OpenAPI Schema",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/schema/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "schema",
+                ""
+              ]
+            }
+          }
+        },
+        {
+          "name": "Swagger UI",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/docs/swagger/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "docs",
+                "swagger",
+                ""
+              ]
+            }
+          }
+        },
+        {
+          "name": "Redoc UI",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/docs/redoc/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "docs",
+                "redoc",
+                ""
               ]
             }
           }
@@ -591,6 +798,30 @@
           }
         },
         {
+          "name": "Users Filtered By Role",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/users/?role={{user_role_filter}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "role",
+                  "value": "{{user_role_filter}}"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "User Client Accesses",
           "request": {
             "method": "GET",
@@ -659,6 +890,38 @@
                 "v1",
                 "audit-logs",
                 ""
+              ]
+            }
+          }
+        },
+        {
+          "name": "Audit Logs Filtered",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/audit-logs/?action={{audit_action}}&target_type={{audit_target_type}}&target_id={{audit_target_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit-logs",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "action",
+                  "value": "{{audit_action}}"
+                },
+                {
+                  "key": "target_type",
+                  "value": "{{audit_target_type}}"
+                },
+                {
+                  "key": "target_id",
+                  "value": "{{audit_target_id}}"
+                }
               ]
             }
           }
