@@ -1,7 +1,8 @@
 from rest_framework import viewsets
 from rest_framework.exceptions import ValidationError
 
-from apps.audit_logs.models import AuditAction, AuditLog
+from apps.audit_logs.models import AuditAction
+from apps.audit_logs.services import write_audit_log
 from apps.core.permissions import CanSetThreshold
 from apps.devices.views import get_accessible_devices
 from apps.thresholds.models import DeviceThreshold
@@ -24,12 +25,12 @@ class DeviceThresholdViewSet(viewsets.ModelViewSet):
         if not get_accessible_devices(self.request.user).filter(pk=device.pk).exists():
             raise ValidationError("You do not have access to this device.")
         threshold = serializer.save(updated_by=self.request.user)
-        AuditLog.objects.create(
+        write_audit_log(
             actor=self.request.user,
             action=AuditAction.THRESHOLD_UPDATE,
-            target_type="DeviceThreshold",
-            target_id=str(threshold.id),
+            target=threshold,
             description=f"Created threshold {threshold.key}",
+            metadata={"device_id": str(threshold.device_id), "key": threshold.key, "value": str(threshold.value)},
         )
 
     def perform_update(self, serializer):
@@ -37,10 +38,22 @@ class DeviceThresholdViewSet(viewsets.ModelViewSet):
         if not get_accessible_devices(self.request.user).filter(pk=device.pk).exists():
             raise ValidationError("You do not have access to this device.")
         threshold = serializer.save(updated_by=self.request.user)
-        AuditLog.objects.create(
+        write_audit_log(
             actor=self.request.user,
             action=AuditAction.THRESHOLD_UPDATE,
-            target_type="DeviceThreshold",
-            target_id=str(threshold.id),
+            target=threshold,
             description=f"Updated threshold {threshold.key}",
+            metadata={"device_id": str(threshold.device_id), "key": threshold.key, "value": str(threshold.value)},
         )
+
+    def perform_destroy(self, instance):
+        if not get_accessible_devices(self.request.user).filter(pk=instance.device_id).exists():
+            raise ValidationError("You do not have access to this device.")
+        write_audit_log(
+            actor=self.request.user,
+            action=AuditAction.DELETE,
+            target=instance,
+            description=f"Deleted threshold {instance.key}",
+            metadata={"device_id": str(instance.device_id), "key": instance.key, "value": str(instance.value)},
+        )
+        instance.delete()

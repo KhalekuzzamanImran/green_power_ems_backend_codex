@@ -1,8 +1,11 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from apps.access_control.selectors import get_accessible_clients_for_client_user, get_selected_client
 from apps.accounts.models import User
+from apps.audit_logs.models import AuditAction
+from apps.audit_logs.services import write_audit_log
 from apps.dashboards.models import Dashboard
 
 
@@ -150,3 +153,23 @@ class MeSerializer(serializers.ModelSerializer):
                 scope=client.dashboard_scope,
             ).values_list("code", flat=True)
         )
+
+
+class AuditTokenObtainPairSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        request = self.context.get("request")
+
+        write_audit_log(
+            actor=self.user,
+            action=AuditAction.LOGIN,
+            target=self.user,
+            description=f"User {self.user.username} logged in",
+            metadata={
+                "login_method": "jwt",
+                "ip_address": request.META.get("REMOTE_ADDR", "") if request else "",
+                "user_agent": request.META.get("HTTP_USER_AGENT", "") if request else "",
+            },
+        )
+
+        return data

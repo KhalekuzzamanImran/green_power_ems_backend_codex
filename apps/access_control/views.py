@@ -5,7 +5,8 @@ from apps.access_control.serializers import (
     OMClientAccessSerializer,
     UserClientAccessSerializer,
 )
-from apps.audit_logs.models import AuditAction, AuditLog
+from apps.audit_logs.models import AuditAction
+from apps.audit_logs.services import write_audit_log
 from apps.core.permissions import CanManageUsers
 
 
@@ -13,12 +14,12 @@ class AuditMixin:
     audit_target_type = None
 
     def write_audit(self, action, instance, description):
-        AuditLog.objects.create(
+        write_audit_log(
             actor=self.request.user,
             action=action,
-            target_type=self.audit_target_type,
-            target_id=str(instance.id),
+            target=instance,
             description=description,
+            metadata={"assignment_type": self.audit_target_type},
         )
 
     def perform_create(self, serializer):

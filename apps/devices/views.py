@@ -6,7 +6,8 @@ from rest_framework.response import Response
 from apps.access_control.models import OMClientAccess
 from apps.access_control.selectors import get_selected_client
 from apps.accounts.models import RoleChoices
-from apps.audit_logs.models import AuditAction, AuditLog
+from apps.audit_logs.models import AuditAction
+from apps.audit_logs.services import write_audit_log
 from apps.core.permissions import IsAdminOrReadOnly
 from apps.devices.models import Device, Topic, TopicData
 from apps.devices.serializers import DeviceSerializer, TopicDataSerializer, TopicSerializer
@@ -61,31 +62,31 @@ class DeviceViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         device = serializer.save()
-        AuditLog.objects.create(
+        write_audit_log(
             actor=self.request.user,
             action=AuditAction.CREATE,
-            target_type="Device",
-            target_id=str(device.id),
+            target=device,
             description=f"Created device {device.serial_number}",
+            metadata={"serial_number": device.serial_number, "client_id": str(device.client_id)},
         )
 
     def perform_update(self, serializer):
         device = serializer.save()
-        AuditLog.objects.create(
+        write_audit_log(
             actor=self.request.user,
             action=AuditAction.UPDATE,
-            target_type="Device",
-            target_id=str(device.id),
+            target=device,
             description=f"Updated device {device.serial_number}",
+            metadata={"serial_number": device.serial_number, "client_id": str(device.client_id)},
         )
 
     def perform_destroy(self, instance):
-        AuditLog.objects.create(
+        write_audit_log(
             actor=self.request.user,
             action=AuditAction.DELETE,
-            target_type="Device",
-            target_id=str(instance.id),
+            target=instance,
             description=f"Deleted device {instance.serial_number}",
+            metadata={"serial_number": instance.serial_number, "client_id": str(instance.client_id)},
         )
         instance.delete()
 
@@ -118,31 +119,31 @@ class TopicViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         topic = serializer.save()
-        AuditLog.objects.create(
+        write_audit_log(
             actor=self.request.user,
             action=AuditAction.CREATE,
-            target_type="Topic",
-            target_id=str(topic.id),
+            target=topic,
             description=f"Created topic {topic.code}",
+            metadata={"code": topic.code, "device_id": str(topic.device_id)},
         )
 
     def perform_update(self, serializer):
         topic = serializer.save()
-        AuditLog.objects.create(
+        write_audit_log(
             actor=self.request.user,
             action=AuditAction.UPDATE,
-            target_type="Topic",
-            target_id=str(topic.id),
+            target=topic,
             description=f"Updated topic {topic.code}",
+            metadata={"code": topic.code, "device_id": str(topic.device_id)},
         )
 
     def perform_destroy(self, instance):
-        AuditLog.objects.create(
+        write_audit_log(
             actor=self.request.user,
             action=AuditAction.DELETE,
-            target_type="Topic",
-            target_id=str(instance.id),
+            target=instance,
             description=f"Deleted topic {instance.code}",
+            metadata={"code": instance.code, "device_id": str(instance.device_id)},
         )
         instance.delete()
 
@@ -191,3 +192,17 @@ class TopicDataViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixin
         if device_id:
             queryset = queryset.filter(topic__device_id=device_id)
         return queryset.order_by("-recorded_at")
+
+    def perform_create(self, serializer):
+        topic_data = serializer.save()
+        write_audit_log(
+            actor=self.request.user,
+            action=AuditAction.CREATE,
+            target=topic_data,
+            description=f"Created topic data for {topic_data.topic.code}",
+            metadata={
+                "topic_id": str(topic_data.topic_id),
+                "topic_code": topic_data.topic.code,
+                "recorded_at": topic_data.recorded_at.isoformat(),
+            },
+        )

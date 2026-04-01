@@ -5,7 +5,8 @@ from rest_framework.response import Response
 from apps.access_control.models import OMClientAccess
 from apps.access_control.selectors import get_accessible_clients_for_client_user, get_selected_client
 from apps.accounts.models import RoleChoices
-from apps.audit_logs.models import AuditAction, AuditLog
+from apps.audit_logs.models import AuditAction
+from apps.audit_logs.services import write_audit_log
 from apps.clients.models import Client, ClientType
 from apps.clients.serializers import ClientSerializer, ClientTypeSerializer
 from apps.core.permissions import IsAdminOrReadOnly
@@ -35,31 +36,31 @@ class ClientViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         client = serializer.save()
-        AuditLog.objects.create(
+        write_audit_log(
             actor=self.request.user,
             action=AuditAction.CREATE,
-            target_type="Client",
-            target_id=str(client.id),
+            target=client,
             description=f"Created client {client.site_name}",
+            metadata={"code": client.code},
         )
 
     def perform_update(self, serializer):
         client = serializer.save()
-        AuditLog.objects.create(
+        write_audit_log(
             actor=self.request.user,
             action=AuditAction.UPDATE,
-            target_type="Client",
-            target_id=str(client.id),
+            target=client,
             description=f"Updated client {client.site_name}",
+            metadata={"code": client.code},
         )
 
     def perform_destroy(self, instance):
-        AuditLog.objects.create(
+        write_audit_log(
             actor=self.request.user,
             action=AuditAction.DELETE,
-            target_type="Client",
-            target_id=str(instance.id),
+            target=instance,
             description=f"Deleted client {instance.site_name}",
+            metadata={"code": instance.code},
         )
         instance.delete()
 

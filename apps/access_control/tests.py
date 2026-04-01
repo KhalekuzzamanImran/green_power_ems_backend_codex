@@ -1,11 +1,15 @@
+from django.contrib.admin.sites import AdminSite
+from django.test import RequestFactory, TestCase
 from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.access_control.admin import OMClientAccessAdmin
 from apps.access_control.models import UserClientAccess
 from apps.accounts.models import RoleChoices, User
 from apps.clients.models import Client, ClientType
 from apps.dashboards.models import DashboardScope
+from apps.access_control.models import OMClientAccess
 
 
 class UserClientAccessValidationTests(APITestCase):
@@ -76,3 +80,31 @@ class UserClientAccessValidationTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("client", response.data)
+
+
+class OMClientAccessAdminTests(TestCase):
+    def test_admin_form_limits_om_user_choices_to_om_role(self):
+        om_user = User.objects.create_user(
+            username="om_user_allowed",
+            password="testpass123",
+            email="om-allowed@example.com",
+            role=RoleChoices.OM,
+        )
+        User.objects.create_user(
+            username="client_user_hidden",
+            password="testpass123",
+            email="client-hidden@example.com",
+            role=RoleChoices.CLIENT,
+        )
+        User.objects.create_user(
+            username="admin_user_hidden",
+            password="testpass123",
+            email="admin-hidden@example.com",
+            role=RoleChoices.ADMIN,
+        )
+
+        admin_instance = OMClientAccessAdmin(OMClientAccess, AdminSite())
+        request = RequestFactory().get("/admin/access-control/omclientaccess/add/")
+        form_field = admin_instance.formfield_for_foreignkey(OMClientAccess._meta.get_field("om_user"), request)
+
+        self.assertEqual(list(form_field.queryset), [om_user])

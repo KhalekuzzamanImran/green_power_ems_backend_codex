@@ -6,3 +6,6 @@ class AuditLogsConfig(AppConfig):
     name = "apps.audit_logs"
     label = "audit_logs"
     verbose_name = "Audit Logs"
+
+    def ready(self):
+        from apps.audit_logs import signals  # noqa: F401

@@ -23,3 +23,8 @@ class UserClientAccessAdmin(admin.ModelAdmin):
 class OMClientAccessAdmin(admin.ModelAdmin):
     list_display = ("om_user", "client")
     search_fields = ("om_user__username", "client__site_name")
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "om_user":
+            kwargs["queryset"] = User.objects.filter(role=RoleChoices.OM).order_by("username")
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)

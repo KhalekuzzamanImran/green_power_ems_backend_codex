@@ -33,6 +33,11 @@ Core endpoints:
 - `GET|POST|PATCH|DELETE /api/v1/user-client-accesses/`
 - `GET|POST|PATCH|DELETE /api/v1/thresholds/`
 - `GET /api/v1/audit-logs/`
+  Supports filters: `?action=LOGIN`, `?actor=<uuid>`, `?target_type=Device`, `?target_id=<id>`, `?created_from=...`, `?created_to=...`
+
+Audit coverage:
+- successful JWT logins
+- user, client, device, topic, topic-data, threshold, and assignment mutations
 
 Management commands:
 - `python manage.py bootstrap_superuser --username admin --email admin@example.com --password strongpass`

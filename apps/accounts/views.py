@@ -6,8 +6,9 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.accounts.models import User
-from apps.accounts.serializers import MeSerializer, UserCreateSerializer, UserSerializer
-from apps.audit_logs.models import AuditAction, AuditLog
+from apps.accounts.serializers import AuditTokenObtainPairSerializer, MeSerializer, UserCreateSerializer, UserSerializer
+from apps.audit_logs.models import AuditAction
+from apps.audit_logs.services import write_audit_log
 from apps.core.permissions import CanManageUsers
 
 
@@ -29,31 +30,31 @@ class UserViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         user = serializer.save()
-        AuditLog.objects.create(
+        write_audit_log(
             actor=self.request.user,
             action=AuditAction.CREATE,
-            target_type="User",
-            target_id=str(user.id),
+            target=user,
             description=f"Created user {user.username}",
+            metadata={"role": user.role},
         )
 
     def perform_update(self, serializer):
         user = serializer.save()
-        AuditLog.objects.create(
+        write_audit_log(
             actor=self.request.user,
             action=AuditAction.UPDATE,
-            target_type="User",
-            target_id=str(user.id),
+            target=user,
             description=f"Updated user {user.username}",
+            metadata={"role": user.role},
         )
 
     def perform_destroy(self, instance):
-        AuditLog.objects.create(
+        write_audit_log(
             actor=self.request.user,
             action=AuditAction.DELETE,
-            target_type="User",
-            target_id=str(instance.id),
+            target=instance,
             description=f"Deleted user {instance.username}",
+            metadata={"role": instance.role},
         )
         instance.delete()
 
@@ -71,6 +72,8 @@ def me_view(request):
 
 
 class DocumentedTokenObtainPairView(TokenObtainPairView):
+    serializer_class = AuditTokenObtainPairSerializer
+
     @extend_schema(
         tags=["Auth"],
         summary="Login and obtain JWT tokens",
