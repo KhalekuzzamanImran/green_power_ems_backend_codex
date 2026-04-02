@@ -26,7 +26,7 @@ npm run dev
 Default frontend URL:
 
 ```text
-http://127.0.0.1:3000
+http://127.0.0.1:3030
 ```
 
 ## Environment
@@ -64,10 +64,26 @@ docker build -t green-power-ems-frontend .
 Run it independently:
 
 ```bash
-docker run --rm -p 3000:3000 \
+docker run --rm -p 3030:3030 \
   -e API_BASE_URL=http://127.0.0.1:8088 \
   -e NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8088 \
   green-power-ems-frontend
 ```
 
 If the backend is not running on the same machine, replace the backend URL with the correct host or domain.
+
+For a simpler one-command run, use Docker Compose from the frontend directory:
+
+```bash
+docker compose up --build
+```
+
+This compose file defaults to `http://host.docker.internal:8088` for the backend, which works for Docker on this Linux setup because the host gateway mapping is included.
+
+If you want a different backend URL, run:
+
+```bash
+API_BASE_URL=http://139.59.22.47:8088 \
+NEXT_PUBLIC_API_BASE_URL=http://139.59.22.47:8088 \
+docker compose up --build
+```
