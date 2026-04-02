@@ -2,9 +2,11 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.access_control.models import UserClientAccess
 from apps.accounts.models import RoleChoices, User
-from apps.clients.models import ClientType
+from apps.clients.models import Client, ClientType
 from apps.dashboards.models import Dashboard, DashboardScope
+from apps.devices.models import Device, DeviceType, Topic, TopicData
 
 
 class DashboardLookupTests(APITestCase):
@@ -64,3 +66,70 @@ class DashboardLookupTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         codes = [row["code"] for row in response.data]
         self.assertEqual(codes, ["GRID_TIED_MAIN"])
+
+    def test_dashboard_config_endpoint_returns_widget_layout(self):
+        client_user = User.objects.create_user(
+            username="dashboard_client",
+            password="testpass123",
+            email="dashboard-client@example.com",
+            role=RoleChoices.CLIENT,
+        )
+        client_obj = Client.objects.create(
+            site_name="Grid Client",
+            code="GRID_CLIENT",
+            client_type=self.grid_type,
+            dashboard_scope=self.main_scope,
+        )
+        UserClientAccess.objects.create(user=client_user, client=client_obj)
+        refresh = RefreshToken.for_user(client_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+
+        response = self.client.get("/api/v1/dashboards/config/?dashboard_code=GRID_TIED_MAIN")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["dashboard_code"], "GRID_TIED_MAIN")
+        self.assertTrue(len(response.data["widgets"]) > 0)
+
+    def test_dashboard_analytics_endpoint_returns_cards_and_series(self):
+        client_user = User.objects.create_user(
+            username="dashboard_client_series",
+            password="testpass123",
+            email="dashboard-client-series@example.com",
+            role=RoleChoices.CLIENT,
+        )
+        client_obj = Client.objects.create(
+            site_name="Analytics Client",
+            code="ANALYTICS_CLIENT",
+            client_type=self.grid_type,
+            dashboard_scope=self.main_scope,
+        )
+        UserClientAccess.objects.create(user=client_user, client=client_obj)
+        device = Device.objects.create(
+            client=client_obj,
+            name="Analytics Device",
+            serial_number="ANALYTICS-001",
+            device_type=DeviceType.SOLAR,
+        )
+        topic = Topic.objects.create(device=device, name="Realtime Power", code="mqtt_rt_data")
+        TopicData.objects.create(topic=topic, payload={"value": 10.2, "unit": "kW"}, recorded_at="2026-04-01T10:00:00Z")
+        TopicData.objects.create(topic=topic, payload={"value": 11.4, "unit": "kW"}, recorded_at="2026-04-01T10:05:00Z")
+        refresh = RefreshToken.for_user(client_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+
+        response = self.client.get(
+            f"/api/v1/dashboards/analytics/?client_id={client_obj.id}&dashboard_code=GRID_TIED_MAIN"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["cards"]["device_count"], 1)
+        self.assertTrue(len(response.data["series"]) >= 1)
+
+    def test_dashboard_frontend_endpoints_reject_non_client_users(self):
+        refresh = RefreshToken.for_user(self.admin_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+
+        config_response = self.client.get("/api/v1/dashboards/config/?dashboard_code=GRID_TIED_MAIN")
+        analytics_response = self.client.get("/api/v1/dashboards/analytics/")
+
+        self.assertEqual(config_response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(analytics_response.status_code, status.HTTP_403_FORBIDDEN)

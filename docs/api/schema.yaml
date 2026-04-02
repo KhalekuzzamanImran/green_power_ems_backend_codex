@@ -4,9 +4,53 @@ info:
   version: 1.0.0
   description: Role-based backend API for Admin, O&M, and Client dashboards.
 paths:
+  /:
+    get:
+      operationId: api_root
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  service:
+                    type: string
+                  status:
+                    type: string
+                  docs:
+                    type: object
+                  entrypoints:
+                    type: object
+          description: ''
   /api/v1/assignments/om-client/:
     get:
       operationId: assignments_om_client_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
       tags:
       - assignments
       security:
@@ -16,9 +60,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/OMClientAccess'
+                $ref: '#/components/schemas/PaginatedOMClientAccessList'
           description: ''
     post:
       operationId: assignments_om_client_create
@@ -152,6 +194,31 @@ paths:
   /api/v1/audit-logs/:
     get:
       operationId: audit_logs_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
       tags:
       - audit-logs
       security:
@@ -161,9 +228,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/AuditLog'
+                $ref: '#/components/schemas/PaginatedAuditLogList'
           description: ''
   /api/v1/audit-logs/{id}/:
     get:
@@ -254,9 +319,109 @@ paths:
               schema:
                 $ref: '#/components/schemas/TokenRefresh'
           description: ''
+  /api/v1/client-auth/login/:
+    post:
+      operationId: client_auth_login_create
+      description: |-
+        Takes a set of user credentials and returns an access and refresh JSON web
+        token pair to prove the authentication of those credentials.
+      summary: Login to the client dashboard and obtain JWT tokens
+      tags:
+      - Client Frontend
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientFrontendTokenObtainPair'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ClientFrontendTokenObtainPair'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ClientFrontendTokenObtainPair'
+        required: true
+      responses:
+        '200':
+          description: JWT token pair for client dashboard access
+  /api/v1/client-auth/me/:
+    get:
+      operationId: client_auth_me_retrieve
+      summary: Get client dashboard bootstrap payload
+      tags:
+      - Client Frontend
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientFrontendMe'
+          description: ''
+  /api/v1/client-frontend/bootstrap/:
+    get:
+      operationId: client_frontend_bootstrap_retrieve
+      summary: Bootstrap the client dashboard application
+      parameters:
+      - in: query
+        name: client_id
+        schema:
+          type: string
+      - in: query
+        name: dashboard_code
+        schema:
+          type: string
+      tags:
+      - Client Frontend
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  client:
+                    type: object
+                  dashboard:
+                    type: object
+                  dashboard_config:
+                    type: object
+                  analytics:
+                    type: object
+                  first_widget_dataset:
+                    type: object
+                    nullable: true
+          description: ''
   /api/v1/client-types/:
     get:
       operationId: client_types_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
       tags:
       - client-types
       security:
@@ -266,9 +431,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ClientType'
+                $ref: '#/components/schemas/PaginatedClientTypeList'
           description: ''
   /api/v1/client-types/{id}/:
     get:
@@ -295,6 +458,31 @@ paths:
   /api/v1/clients/:
     get:
       operationId: clients_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
       tags:
       - clients
       security:
@@ -304,9 +492,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Client'
+                $ref: '#/components/schemas/PaginatedClientList'
           description: ''
     post:
       operationId: clients_create
@@ -468,6 +654,31 @@ paths:
   /api/v1/dashboard-scopes/:
     get:
       operationId: dashboard_scopes_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
       tags:
       - dashboard-scopes
       security:
@@ -477,9 +688,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/DashboardScope'
+                $ref: '#/components/schemas/PaginatedDashboardScopeList'
           description: ''
   /api/v1/dashboard-scopes/{id}/:
     get:
@@ -506,6 +715,31 @@ paths:
   /api/v1/dashboards/:
     get:
       operationId: dashboards_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
       tags:
       - dashboards
       security:
@@ -515,9 +749,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Dashboard'
+                $ref: '#/components/schemas/PaginatedDashboardList'
           description: ''
   /api/v1/dashboards/{id}/:
     get:
@@ -530,6 +762,34 @@ paths:
           format: uuid
         description: A UUID string identifying this dashboard.
         required: true
+      tags:
+      - dashboards
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+          description: ''
+  /api/v1/dashboards/analytics/:
+    get:
+      operationId: dashboards_analytics_retrieve
+      tags:
+      - dashboards
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+          description: ''
+  /api/v1/dashboards/config/:
+    get:
+      operationId: dashboards_config_retrieve
       tags:
       - dashboards
       security:
@@ -558,6 +818,31 @@ paths:
   /api/v1/devices/:
     get:
       operationId: devices_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
       tags:
       - devices
       security:
@@ -567,9 +852,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Device'
+                $ref: '#/components/schemas/PaginatedDeviceList'
           description: ''
     post:
       operationId: devices_create
@@ -722,9 +1005,64 @@ paths:
               schema:
                 $ref: '#/components/schemas/Device'
           description: ''
+  /api/v1/realtime/topic-data/stream/:
+    get:
+      operationId: topic_data_stream
+      parameters:
+      - in: query
+        name: client_id
+        schema:
+          type: string
+      - in: query
+        name: topic_code
+        schema:
+          type: string
+        required: true
+      tags:
+      - realtime
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                description: Server-Sent Events stream. Emits snapshot, update, and
+                  heartbeat events.
+          description: ''
+        '400':
+          description: topic_code is required.
+        '404':
+          description: Topic is not accessible for the authenticated user.
   /api/v1/thresholds/:
     get:
       operationId: thresholds_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
       tags:
       - thresholds
       security:
@@ -734,9 +1072,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/DeviceThreshold'
+                $ref: '#/components/schemas/PaginatedDeviceThresholdList'
           description: ''
     post:
       operationId: thresholds_create
@@ -870,6 +1206,31 @@ paths:
   /api/v1/topic-data/:
     get:
       operationId: topic_data_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
       tags:
       - topic-data
       security:
@@ -879,9 +1240,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/TopicData'
+                $ref: '#/components/schemas/PaginatedTopicDataList'
           description: ''
     post:
       operationId: topic_data_create
@@ -933,6 +1292,31 @@ paths:
   /api/v1/topics/:
     get:
       operationId: topics_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
       tags:
       - topics
       security:
@@ -942,9 +1326,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Topic'
+                $ref: '#/components/schemas/PaginatedTopicList'
           description: ''
     post:
       operationId: topics_create
@@ -1122,6 +1504,31 @@ paths:
   /api/v1/user-client-accesses/:
     get:
       operationId: user_client_accesses_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
       tags:
       - user-client-accesses
       security:
@@ -1131,9 +1538,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/UserClientAccess'
+                $ref: '#/components/schemas/PaginatedUserClientAccessList'
           description: ''
     post:
       operationId: user_client_accesses_create
@@ -1267,6 +1672,31 @@ paths:
   /api/v1/users/:
     get:
       operationId: users_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
       tags:
       - users
       security:
@@ -1276,9 +1706,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/User'
+                $ref: '#/components/schemas/PaginatedUserList'
           description: ''
     post:
       operationId: users_create
@@ -1544,6 +1972,78 @@ components:
       - id
       - site_name
       - updated_at
+    ClientFrontendMe:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        username:
+          type: string
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        client_id:
+          type: string
+          nullable: true
+          readOnly: true
+        client_type:
+          type: string
+          nullable: true
+          readOnly: true
+        dashboard_scope:
+          type: string
+          nullable: true
+          readOnly: true
+        accessible_clients:
+          type: array
+          items:
+            type: object
+          readOnly: true
+        requires_client_selection:
+          type: boolean
+          readOnly: true
+        dashboard:
+          type: object
+          nullable: true
+          readOnly: true
+      required:
+      - accessible_clients
+      - client_id
+      - client_type
+      - dashboard
+      - dashboard_scope
+      - email
+      - id
+      - requires_client_selection
+      - role
+      - username
+    ClientFrontendTokenObtainPair:
+      type: object
+      properties:
+        username:
+          type: string
+          writeOnly: true
+        password:
+          type: string
+          writeOnly: true
+      required:
+      - password
+      - username
     ClientType:
       type: object
       properties:
@@ -1848,6 +2348,282 @@ components:
       - id
       - om_user
       - updated_at
+    PaginatedAuditLogList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLog'
+    PaginatedClientList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Client'
+    PaginatedClientTypeList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClientType'
+    PaginatedDashboardList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Dashboard'
+    PaginatedDashboardScopeList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardScope'
+    PaginatedDeviceList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Device'
+    PaginatedDeviceThresholdList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeviceThreshold'
+    PaginatedOMClientAccessList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OMClientAccess'
+    PaginatedTopicDataList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TopicData'
+    PaginatedTopicList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Topic'
+    PaginatedUserClientAccessList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserClientAccess'
+    PaginatedUserList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
     PatchedClient:
       type: object
       properties:
@@ -2011,6 +2787,21 @@ components:
           type: string
         is_active:
           type: boolean
+        topic_metadata:
+          type: object
+          properties:
+            display_type:
+              type: string
+            value_key:
+              type: string
+              nullable: true
+            unit:
+              type: string
+              nullable: true
+            sample_payload:
+              type: object
+              additionalProperties: true
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -2140,6 +2931,21 @@ components:
           type: string
         is_active:
           type: boolean
+        topic_metadata:
+          type: object
+          properties:
+            display_type:
+              type: string
+            value_key:
+              type: string
+              nullable: true
+            unit:
+              type: string
+              nullable: true
+            sample_payload:
+              type: object
+              additionalProperties: true
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -2157,6 +2963,7 @@ components:
       - device_serial_number
       - id
       - name
+      - topic_metadata
       - updated_at
     TopicData:
       type: object
@@ -2175,6 +2982,10 @@ components:
           type: string
           readOnly: true
         payload: {}
+        normalized_payload:
+          type: object
+          additionalProperties: {}
+          readOnly: true
         recorded_at:
           type: string
           format: date-time
@@ -2190,6 +3001,7 @@ components:
       - created_at
       - device_serial_number
       - id
+      - normalized_payload
       - payload
       - recorded_at
       - topic

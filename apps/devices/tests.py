@@ -1,3 +1,5 @@
+import json
+
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework import status
@@ -185,6 +187,57 @@ class DeviceVisibilityTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         serials = {row["serial_number"] for row in response.data}
         self.assertEqual(serials, {second_device.serial_number})
+
+    def test_devices_support_optional_pagination(self):
+        refresh = RefreshToken.for_user(self.om_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+
+        response = self.client.get("/api/v1/devices/?page=1&page_size=1")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("results", response.data)
+        self.assertEqual(response.data["count"], 1)
+
+    def test_topic_serializer_returns_frontend_metadata(self):
+        refresh = RefreshToken.for_user(self.client_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+
+        response = self.client.get("/api/v1/topics/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data[0]["topic_metadata"]["display_type"], "metric")
+        self.assertEqual(response.data[0]["topic_metadata"]["unit"], "kW")
+
+    def test_topic_data_serializer_returns_normalized_payload(self):
+        refresh = RefreshToken.for_user(self.client_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+
+        response = self.client.get("/api/v1/topic-data/?topic_code=allowed.topic")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data[0]["normalized_payload"]["value"], 52.3)
+        self.assertEqual(response.data[0]["normalized_payload"]["unit"], "kW")
+
+    def test_realtime_stream_returns_sse_snapshot(self):
+        refresh = RefreshToken.for_user(self.client_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+
+        response = self.client.get("/api/v1/realtime/topic-data/stream/?topic_code=allowed.topic")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response["Content-Type"], "text/event-stream")
+        first_chunk = next(response.streaming_content).decode()
+        self.assertIn("event: snapshot", first_chunk)
+        payload = json.loads(first_chunk.split("data: ", 1)[1])
+        self.assertEqual(payload["topic_code"], "allowed.topic")
+
+    def test_realtime_stream_rejects_non_client_users(self):
+        refresh = RefreshToken.for_user(self.om_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+
+        response = self.client.get("/api/v1/realtime/topic-data/stream/?topic_code=allowed.topic")
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 
 class DeviceAdminStateInlineTests(TestCase):

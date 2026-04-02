@@ -9,6 +9,8 @@ class AuditLogViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
     queryset = AuditLog.objects.select_related("actor").all()
     serializer_class = AuditLogSerializer
     permission_classes = [IsAdminRole]
+    search_fields = ("action", "target_type", "target_id", "description", "actor__username")
+    ordering_fields = ("created_at", "updated_at", "action")
 
     def get_queryset(self):
         queryset = super().get_queryset()

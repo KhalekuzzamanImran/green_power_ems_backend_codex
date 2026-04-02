@@ -40,6 +40,8 @@ class UserClientAccessViewSet(AuditMixin, viewsets.ModelViewSet):
     serializer_class = UserClientAccessSerializer
     permission_classes = [CanManageUsers]
     audit_target_type = "UserClientAccess"
+    search_fields = ("user__username", "user__email", "client__site_name", "client__code")
+    ordering_fields = ("created_at", "updated_at")
 
 
 class OMClientAccessViewSet(AuditMixin, viewsets.ModelViewSet):
@@ -47,3 +49,5 @@ class OMClientAccessViewSet(AuditMixin, viewsets.ModelViewSet):
     serializer_class = OMClientAccessSerializer
     permission_classes = [CanManageUsers]
     audit_target_type = "OMClientAccess"
+    search_fields = ("om_user__username", "om_user__email", "client__site_name", "client__code")
+    ordering_fields = ("created_at", "updated_at")

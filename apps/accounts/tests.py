@@ -50,6 +50,58 @@ class MeEndpointTests(APITestCase):
         self.assertEqual(len(response.data["accessible_clients"]), 1)
         self.assertEqual(response.data["allowed_dashboards"], ["GRID_TIED_MANAGEMENT"])
 
+    def test_client_frontend_me_returns_single_dashboard_payload(self):
+        response = self.client.get("/api/v1/client-auth/me/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["role"], RoleChoices.CLIENT)
+        self.assertEqual(response.data["dashboard"]["code"], "GRID_TIED_MANAGEMENT")
+        self.assertNotIn("permissions", response.data)
+
+    def test_client_frontend_login_accepts_email_address(self):
+        self.client.credentials()
+
+        response = self.client.post(
+            "/api/v1/client-auth/login/",
+            {"email": self.client_user.email, "password": "testpass123"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("access", response.data)
+        self.assertIn("refresh", response.data)
+
+    def test_client_frontend_login_rejects_non_client_users(self):
+        om_user = User.objects.create_user(
+            username="ops_login_blocked",
+            password="testpass123",
+            email="ops-login-blocked@example.com",
+            role=RoleChoices.OM,
+        )
+
+        response = self.client.post(
+            "/api/v1/client-auth/login/",
+            {"email": om_user.email, "password": "testpass123"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertIn("Only client users", str(response.data))
+
+    def test_client_frontend_me_rejects_non_client_users(self):
+        om_user = User.objects.create_user(
+            username="ops_bootstrap_blocked",
+            password="testpass123",
+            email="ops-bootstrap-blocked@example.com",
+            role=RoleChoices.OM,
+        )
+        refresh = RefreshToken.for_user(om_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+
+        response = self.client.get("/api/v1/client-auth/me/")
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
 
 class AdminHardeningTests(TestCase):
     def test_client_user_cannot_access_admin_even_if_staff(self):

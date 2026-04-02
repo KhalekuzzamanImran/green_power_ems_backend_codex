@@ -1,13 +1,21 @@
+import json
+import time
+
+from django.http import StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 
 from apps.access_control.models import OMClientAccess
 from apps.access_control.selectors import get_selected_client
 from apps.accounts.models import RoleChoices
 from apps.audit_logs.models import AuditAction
 from apps.audit_logs.services import write_audit_log
+from apps.devices.metadata import infer_topic_semantics
 from apps.core.permissions import IsAdminOrReadOnly
 from apps.devices.models import Device, Topic, TopicData
 from apps.devices.serializers import DeviceSerializer, TopicDataSerializer, TopicSerializer
@@ -45,6 +53,8 @@ class DeviceViewSet(viewsets.ModelViewSet):
     queryset = Device.objects.all()
     serializer_class = DeviceSerializer
     permission_classes = [IsAdminOrReadOnly]
+    search_fields = ("name", "serial_number", "client__site_name", "client__code")
+    ordering_fields = ("name", "serial_number", "created_at", "installed_at")
 
     def get_queryset(self):
         queryset = get_accessible_devices(
@@ -102,6 +112,8 @@ class TopicViewSet(viewsets.ModelViewSet):
     queryset = Topic.objects.all()
     serializer_class = TopicSerializer
     permission_classes = [IsAdminOrReadOnly]
+    search_fields = ("name", "code", "description", "device__name", "device__serial_number")
+    ordering_fields = ("name", "code", "created_at", "updated_at")
 
     def get_queryset(self):
         queryset = get_accessible_topics(
@@ -109,12 +121,16 @@ class TopicViewSet(viewsets.ModelViewSet):
             client_id=self.request.query_params.get("client_id"),
             require_selection=self.request.user.role == RoleChoices.CLIENT,
         ).filter(is_active=True)
+        queryset = queryset.prefetch_related("data_points")
         device_id = self.request.query_params.get("device_id")
         client_id = self.request.query_params.get("client_id")
+        topic_code = self.request.query_params.get("topic_code")
         if device_id:
             queryset = queryset.filter(device_id=device_id)
         if client_id:
             queryset = queryset.filter(device__client_id=client_id)
+        if topic_code:
+            queryset = queryset.filter(code=topic_code)
         return queryset.order_by("name")
 
     def perform_create(self, serializer):
@@ -175,6 +191,8 @@ class TopicDataViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixin
     queryset = TopicData.objects.all()
     serializer_class = TopicDataSerializer
     permission_classes = [IsAdminOrReadOnly]
+    search_fields = ("topic__code", "topic__name", "topic__device__serial_number")
+    ordering_fields = ("recorded_at", "created_at")
 
     def get_queryset(self):
         queryset = get_accessible_topic_data(
@@ -206,3 +224,72 @@ class TopicDataViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixin
                 "recorded_at": topic_data.recorded_at.isoformat(),
             },
         )
+
+
+class TopicDataStreamView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id="topic_data_stream",
+        parameters=[
+            OpenApiParameter(name="client_id", location=OpenApiParameter.QUERY, required=False, type=str),
+            OpenApiParameter(name="topic_code", location=OpenApiParameter.QUERY, required=True, type=str),
+        ],
+        responses={
+            200: OpenApiResponse(
+                response={
+                    "type": "string",
+                    "description": "Server-Sent Events stream. Emits snapshot, update, and heartbeat events.",
+                }
+            ),
+            400: OpenApiResponse(description="topic_code is required."),
+            404: OpenApiResponse(description="Topic is not accessible for the authenticated user."),
+        },
+    )
+    def get(self, request):
+        if request.user.role != RoleChoices.CLIENT:
+            return Response(
+                {"detail": "Realtime dashboard stream is available only to client users."},
+                status=403,
+            )
+        client_id = request.query_params.get("client_id")
+        topic_code = request.query_params.get("topic_code")
+        if not topic_code:
+            return Response({"detail": "topic_code is required."}, status=400)
+
+        accessible_topic = get_accessible_topics(
+            request.user,
+            client_id=client_id,
+            require_selection=request.user.role == RoleChoices.CLIENT,
+        ).filter(code=topic_code).first()
+        if not accessible_topic:
+            return Response({"detail": "You do not have access to the requested topic."}, status=404)
+
+        def event_stream():
+            latest = accessible_topic.data_points.order_by("-recorded_at").first()
+            last_seen_id = str(latest.id) if latest else None
+
+            def build_payload(topic_data):
+                return {
+                    "topic_code": accessible_topic.code,
+                    "topic_name": accessible_topic.name,
+                    "device_serial_number": accessible_topic.device.serial_number,
+                    "topic_metadata": infer_topic_semantics(accessible_topic, topic_data.payload if topic_data else None),
+                    "latest_payload": topic_data.payload if topic_data else None,
+                    "recorded_at": topic_data.recorded_at.isoformat() if topic_data else None,
+                }
+
+            yield f"event: snapshot\ndata: {json.dumps(build_payload(latest))}\n\n"
+            while True:
+                latest = accessible_topic.data_points.order_by("-recorded_at").first()
+                latest_id = str(latest.id) if latest else None
+                if latest_id and latest_id != last_seen_id:
+                    last_seen_id = latest_id
+                    yield f"event: update\ndata: {json.dumps(build_payload(latest))}\n\n"
+                yield "event: heartbeat\ndata: {}\n\n"
+                time.sleep(5)
+
+        response = StreamingHttpResponse(event_stream(), content_type="text/event-stream")
+        response["Cache-Control"] = "no-cache"
+        response["X-Accel-Buffering"] = "no"
+        return response

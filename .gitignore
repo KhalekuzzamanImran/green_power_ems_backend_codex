@@ -4,3 +4,11 @@ __pycache__/
 db.sqlite3
 .codex
 
+# Frontend local/build artifacts
+green_power_ems_frontend/node_modules/
+green_power_ems_frontend/.next/
+green_power_ems_frontend/.env.local
+green_power_ems_frontend/.env.development.local
+green_power_ems_frontend/.env.test.local
+green_power_ems_frontend/.env.production.local
+green_power_ems_frontend/npm-debug.log*

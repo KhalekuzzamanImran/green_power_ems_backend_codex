@@ -6,15 +6,24 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.accounts.models import User
-from apps.accounts.serializers import AuditTokenObtainPairSerializer, MeSerializer, UserCreateSerializer, UserSerializer
+from apps.accounts.serializers import (
+    AuditTokenObtainPairSerializer,
+    ClientFrontendMeSerializer,
+    ClientFrontendTokenObtainPairSerializer,
+    MeSerializer,
+    UserCreateSerializer,
+    UserSerializer,
+)
 from apps.audit_logs.models import AuditAction
 from apps.audit_logs.services import write_audit_log
-from apps.core.permissions import CanManageUsers
+from apps.core.permissions import CanManageUsers, IsClientRole
 
 
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all().order_by("username")
     permission_classes = [CanManageUsers]
+    search_fields = ("username", "email", "first_name", "last_name", "role")
+    ordering_fields = ("username", "email", "created_at", "updated_at")
 
     def get_serializer_class(self):
         if self.action == "create":
@@ -71,6 +80,18 @@ def me_view(request):
     return Response(serializer.data)
 
 
+@extend_schema(
+    tags=["Client Frontend"],
+    summary="Get client dashboard bootstrap payload",
+    responses={200: ClientFrontendMeSerializer},
+)
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, IsClientRole])
+def client_me_view(request):
+    serializer = ClientFrontendMeSerializer(request.user, context={"request": request})
+    return Response(serializer.data)
+
+
 class DocumentedTokenObtainPairView(TokenObtainPairView):
     serializer_class = AuditTokenObtainPairSerializer
 
@@ -102,5 +123,31 @@ class DocumentedTokenRefreshView(TokenRefreshView):
         return super().post(request, *args, **kwargs)
 
 
+class ClientFrontendTokenObtainPairView(TokenObtainPairView):
+    serializer_class = ClientFrontendTokenObtainPairSerializer
+
+    @extend_schema(
+        tags=["Client Frontend"],
+        summary="Login to the client dashboard and obtain JWT tokens",
+        responses={
+            200: OpenApiResponse(
+                description="JWT token pair for client dashboard access",
+                examples=[
+                    OpenApiExample(
+                        "Client token pair",
+                        value={
+                            "refresh": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.refresh",
+                            "access": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.access",
+                        },
+                    )
+                ],
+            )
+        },
+    )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
+
 auth_token_obtain_pair = DocumentedTokenObtainPairView.as_view()
 auth_token_refresh = DocumentedTokenRefreshView.as_view()
+client_frontend_token_obtain_pair = ClientFrontendTokenObtainPairView.as_view()

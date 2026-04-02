@@ -1,8 +1,10 @@
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
+from unittest.mock import patch
 
 from apps.access_control.models import OMClientAccess
 from apps.accounts.models import RoleChoices, User
@@ -123,6 +125,113 @@ class MultiClientSelectionTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["code"], "CLIENT_TWO")
+
+
+class ClientFrontendBootstrapTests(APITestCase):
+    def setUp(self):
+        from apps.access_control.models import UserClientAccess
+        from apps.devices.models import Topic, TopicData
+
+        self.client_user = User.objects.create_user(
+            username="frontend_client",
+            password="testpass123",
+            email="frontend-client@example.com",
+            role=RoleChoices.CLIENT,
+        )
+        self.om_user = User.objects.create_user(
+            username="frontend_om",
+            password="testpass123",
+            email="frontend-om@example.com",
+            role=RoleChoices.OM,
+        )
+        self.client_type, _ = ClientType.objects.get_or_create(code="GRID_TIED", defaults={"name": "Grid-Tied"})
+        self.scope, _ = DashboardScope.objects.get_or_create(code="MAIN", defaults={"name": "Main Dashboard"})
+        self.client_obj = Client.objects.create(
+            site_name="Frontend Client",
+            code="FRONTEND_CLIENT",
+            client_type=self.client_type,
+            dashboard_scope=self.scope,
+        )
+        UserClientAccess.objects.create(user=self.client_user, client=self.client_obj)
+        Dashboard.objects.get_or_create(
+            code="GRID_TIED_MAIN",
+            defaults={
+                "name": "Grid-Tied Main",
+                "client_type": self.client_type,
+                "scope": self.scope,
+                "is_active": True,
+            },
+        )
+        self.device = Device.objects.create(
+            client=self.client_obj,
+            name="Frontend Device",
+            serial_number="FRONTEND-001",
+            device_type=DeviceType.SOLAR,
+        )
+        self.topic = Topic.objects.create(
+            device=self.device,
+            name="Realtime Power",
+            code="mqtt_rt_data",
+        )
+        TopicData.objects.create(
+            topic=self.topic,
+            payload={"value": 8.4, "unit": "kW"},
+            recorded_at="2026-04-02T09:00:00Z",
+        )
+        TopicData.objects.create(
+            topic=self.topic,
+            payload={"value": 9.1, "unit": "kW"},
+            recorded_at="2026-04-02T09:05:00Z",
+        )
+        cache.clear()
+
+    def test_client_frontend_bootstrap_returns_aggregated_payload(self):
+        refresh = RefreshToken.for_user(self.client_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+
+        response = self.client.get("/api/v1/client-frontend/bootstrap/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["client"]["code"], "FRONTEND_CLIENT")
+        self.assertEqual(response.data["dashboard"]["code"], "GRID_TIED_MAIN")
+        self.assertEqual(response.data["dashboard_config"]["dashboard_code"], "GRID_TIED_MAIN")
+        self.assertEqual(response.data["analytics"]["cards"]["device_count"], 1)
+        self.assertEqual(response.data["first_widget_dataset"]["widget"]["key"], "realtime_power")
+        self.assertEqual(response.data["first_widget_dataset"]["topics"][0]["topic_code"], "mqtt_rt_data")
+
+    def test_client_frontend_bootstrap_rejects_non_client_users(self):
+        refresh = RefreshToken.for_user(self.om_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+
+        response = self.client.get("/api/v1/client-frontend/bootstrap/")
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_client_frontend_bootstrap_sets_private_cache_headers(self):
+        refresh = RefreshToken.for_user(self.client_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+
+        response = self.client.get("/api/v1/client-frontend/bootstrap/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("private", response["Cache-Control"])
+        self.assertIn("max-age=", response["Cache-Control"])
+        self.assertIn("Authorization", response["Vary"])
+        self.assertEqual(response["X-Client-Bootstrap-Cache"], "MISS")
+
+    def test_client_frontend_bootstrap_uses_per_client_cache(self):
+        refresh = RefreshToken.for_user(self.client_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+
+        first_response = self.client.get("/api/v1/client-frontend/bootstrap/")
+        self.assertEqual(first_response["X-Client-Bootstrap-Cache"], "MISS")
+
+        with patch("apps.clients.views.build_client_frontend_bootstrap_payload") as build_payload:
+            second_response = self.client.get("/api/v1/client-frontend/bootstrap/")
+
+        self.assertEqual(second_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(second_response["X-Client-Bootstrap-Cache"], "HIT")
+        build_payload.assert_not_called()
 
 
 class ClientScopeValidationTests(APITestCase):

@@ -13,12 +13,21 @@ class DeviceThresholdViewSet(viewsets.ModelViewSet):
     queryset = DeviceThreshold.objects.all()
     serializer_class = DeviceThresholdSerializer
     permission_classes = [CanSetThreshold]
+    search_fields = ("key", "device__serial_number", "device__name", "unit")
+    ordering_fields = ("key", "created_at", "updated_at", "value")
 
     def get_queryset(self):
-        return DeviceThreshold.objects.filter(device__in=get_accessible_devices(self.request.user)).select_related(
+        queryset = DeviceThreshold.objects.filter(device__in=get_accessible_devices(self.request.user)).select_related(
             "device",
             "updated_by",
         )
+        device_id = self.request.query_params.get("device_id")
+        threshold_key = self.request.query_params.get("key")
+        if device_id:
+            queryset = queryset.filter(device_id=device_id)
+        if threshold_key:
+            queryset = queryset.filter(key=threshold_key)
+        return queryset
 
     def perform_create(self, serializer):
         device = serializer.validated_data["device"]

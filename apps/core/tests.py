@@ -132,3 +132,13 @@ class HardenedAdminDashboardTests(TestCase):
         self.assertContains(response, "Allowed Portfolio")
         self.assertNotContains(response, "Blocked Portfolio")
         self.assertContains(response, "Devices")
+
+    def test_api_root_exposes_frontend_entrypoints(self):
+        response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["service"], "Green Power EMS API")
+        self.assertIn("dashboard_config", response.json()["entrypoints"])
+        self.assertIn("realtime_stream", response.json()["entrypoints"])
+        self.assertIn("client_login", response.json()["entrypoints"])
+        self.assertIn("client_bootstrap", response.json()["entrypoints"])

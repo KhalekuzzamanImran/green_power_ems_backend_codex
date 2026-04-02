@@ -17,10 +17,10 @@
   },
   "event": [],
   "variable": [
-    {
-      "key": "base_url",
-      "value": "http://127.0.0.1:8000"
-    },
+        {
+            "key": "base_url",
+            "value": "http://127.0.0.1:8088"
+        },
     {
       "key": "admin_username",
       "value": "admin_demo"
@@ -73,10 +73,30 @@
       "key": "dashboard_client_type",
       "value": "GRID_TIED"
     },
-    {
-      "key": "dashboard_scope",
-      "value": "MANAGEMENT"
-    },
+        {
+            "key": "dashboard_scope",
+            "value": "MAIN"
+        },
+        {
+            "key": "dashboard_code",
+            "value": "GRID_TIED_MAIN"
+        },
+        {
+            "key": "page",
+            "value": "1"
+        },
+        {
+            "key": "page_size",
+            "value": "25"
+        },
+        {
+            "key": "search_term",
+            "value": ""
+        },
+        {
+            "key": "ordering",
+            "value": "-recorded_at"
+        },
     {
       "key": "user_role_filter",
       "value": "CLIENT"
@@ -189,7 +209,7 @@
           }
         },
         {
-          "name": "Login As Client",
+          "name": "Client Frontend Login",
           "event": [
             {
               "listen": "test",
@@ -219,14 +239,14 @@
               "raw": "{\n  \"username\": \"{{client_username}}\",\n  \"password\": \"{{client_password}}\"\n}"
             },
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/login/",
+              "raw": "{{base_url}}/api/v1/client-auth/login/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "auth",
+                "client-auth",
                 "login",
                 ""
               ]
@@ -266,7 +286,7 @@
           }
         },
         {
-          "name": "Me",
+          "name": "Client Frontend Me",
           "event": [
             {
               "listen": "test",
@@ -287,16 +307,45 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/me/",
+              "raw": "{{base_url}}/api/v1/client-auth/me/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "auth",
+                "client-auth",
                 "me",
                 ""
+              ]
+            }
+          }
+        },
+        {
+          "name": "Client Frontend Bootstrap",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/client-frontend/bootstrap/?client_id={{selected_client_id}}&dashboard_code={{dashboard_code}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "client-frontend",
+                "bootstrap",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "client_id",
+                  "value": "{{selected_client_id}}"
+                },
+                {
+                  "key": "dashboard_code",
+                  "value": "{{dashboard_code}}"
+                }
               ]
             }
           }
@@ -434,12 +483,88 @@
               ]
             }
           }
+        },
+        {
+          "name": "Dashboard Config",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/dashboards/config/?client_id={{selected_client_id}}&dashboard_code={{dashboard_code}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboards",
+                "config",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "client_id",
+                  "value": "{{selected_client_id}}"
+                },
+                {
+                  "key": "dashboard_code",
+                  "value": "{{dashboard_code}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Dashboard Analytics",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/dashboards/analytics/?client_id={{selected_client_id}}&dashboard_code={{dashboard_code}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboards",
+                "analytics",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "client_id",
+                  "value": "{{selected_client_id}}"
+                },
+                {
+                  "key": "dashboard_code",
+                  "value": "{{dashboard_code}}"
+                }
+              ]
+            }
+          }
         }
       ]
     },
     {
       "name": "API Docs",
       "item": [
+        {
+          "name": "API Root",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                ""
+              ]
+            }
+          }
+        },
         {
           "name": "OpenAPI Schema",
           "request": {
@@ -526,7 +651,7 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{base_url}}/api/v1/devices/?client_id={{selected_client_id}}",
+              "raw": "{{base_url}}/api/v1/devices/?client_id={{selected_client_id}}&page={{page}}&page_size={{page_size}}&search={{search_term}}",
               "host": [
                 "{{base_url}}"
               ],
@@ -540,6 +665,18 @@
                 {
                   "key": "client_id",
                   "value": "{{selected_client_id}}"
+                },
+                {
+                  "key": "page",
+                  "value": "{{page}}"
+                },
+                {
+                  "key": "page_size",
+                  "value": "{{page_size}}"
+                },
+                {
+                  "key": "search",
+                  "value": "{{search_term}}"
                 }
               ]
             }
@@ -600,7 +737,7 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{base_url}}/api/v1/topics/?client_id={{selected_client_id}}",
+              "raw": "{{base_url}}/api/v1/topics/?client_id={{selected_client_id}}&search={{search_term}}",
               "host": [
                 "{{base_url}}"
               ],
@@ -614,6 +751,10 @@
                 {
                   "key": "client_id",
                   "value": "{{selected_client_id}}"
+                },
+                {
+                  "key": "search",
+                  "value": "{{search_term}}"
                 }
               ]
             }
@@ -629,7 +770,7 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{base_url}}/api/v1/topic-data/?client_id={{selected_client_id}}&topic_code={{selected_topic_code}}",
+              "raw": "{{base_url}}/api/v1/topic-data/?client_id={{selected_client_id}}&topic_code={{selected_topic_code}}&ordering={{ordering}}",
               "host": [
                 "{{base_url}}"
               ],
@@ -647,6 +788,10 @@
                 {
                   "key": "topic_code",
                   "value": "{{selected_topic_code}}"
+                },
+                {
+                  "key": "ordering",
+                  "value": "{{ordering}}"
                 }
               ]
             }
@@ -728,6 +873,42 @@
                 {
                   "key": "client_id",
                   "value": "{{selected_client_id}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Realtime Topic Data Stream",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/event-stream"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/realtime/topic-data/stream/?client_id={{selected_client_id}}&topic_code={{selected_topic_code}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "realtime",
+                "topic-data",
+                "stream",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "client_id",
+                  "value": "{{selected_client_id}}"
+                },
+                {
+                  "key": "topic_code",
+                  "value": "{{selected_topic_code}}"
                 }
               ]
             }
@@ -863,7 +1044,7 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{base_url}}/api/v1/thresholds/",
+              "raw": "{{base_url}}/api/v1/thresholds/?page={{page}}&page_size={{page_size}}&search={{search_term}}",
               "host": [
                 "{{base_url}}"
               ],
@@ -872,6 +1053,20 @@
                 "v1",
                 "thresholds",
                 ""
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "{{page}}"
+                },
+                {
+                  "key": "page_size",
+                  "value": "{{page_size}}"
+                },
+                {
+                  "key": "search",
+                  "value": "{{search_term}}"
+                }
               ]
             }
           }
@@ -899,7 +1094,7 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{base_url}}/api/v1/audit-logs/?action={{audit_action}}&target_type={{audit_target_type}}&target_id={{audit_target_id}}",
+              "raw": "{{base_url}}/api/v1/audit-logs/?action={{audit_action}}&target_type={{audit_target_type}}&target_id={{audit_target_id}}&ordering=-created_at&page={{page}}&page_size={{page_size}}",
               "host": [
                 "{{base_url}}"
               ],
@@ -921,6 +1116,18 @@
                 {
                   "key": "target_id",
                   "value": "{{audit_target_id}}"
+                },
+                {
+                  "key": "ordering",
+                  "value": "-created_at"
+                },
+                {
+                  "key": "page",
+                  "value": "{{page}}"
+                },
+                {
+                  "key": "page_size",
+                  "value": "{{page_size}}"
                 }
               ]
             }

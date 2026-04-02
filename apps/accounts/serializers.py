@@ -1,9 +1,10 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from apps.access_control.selectors import get_accessible_clients_for_client_user, get_selected_client
-from apps.accounts.models import User
+from apps.accounts.models import RoleChoices, User
 from apps.audit_logs.models import AuditAction
 from apps.audit_logs.services import write_audit_log
 from apps.dashboards.models import Dashboard
@@ -155,21 +156,105 @@ class MeSerializer(serializers.ModelSerializer):
         )
 
 
-class AuditTokenObtainPairSerializer(TokenObtainPairSerializer):
-    def validate(self, attrs):
-        data = super().validate(attrs)
-        request = self.context.get("request")
+class ClientFrontendMeSerializer(MeSerializer):
+    dashboard = serializers.SerializerMethodField()
 
+    class Meta(MeSerializer.Meta):
+        fields = (
+            "id",
+            "username",
+            "first_name",
+            "last_name",
+            "email",
+            "role",
+            "client_id",
+            "client_type",
+            "dashboard_scope",
+            "accessible_clients",
+            "requires_client_selection",
+            "dashboard",
+        )
+
+    @extend_schema_field({"type": "object", "nullable": True})
+    def get_dashboard(self, obj):
+        client = self._get_selected_client(obj)
+        if not client:
+            return None
+        dashboard = Dashboard.objects.filter(
+            is_active=True,
+            client_type=client.client_type,
+            scope=client.dashboard_scope,
+        ).first()
+        if not dashboard:
+            return None
+        return {
+            "code": dashboard.code,
+            "name": dashboard.name,
+            "client_type": dashboard.client_type.code,
+            "scope": dashboard.scope.code,
+        }
+
+
+class AuditTokenObtainPairSerializer(TokenObtainPairSerializer):
+    login_method = "jwt"
+
+    def _write_login_audit(self):
+        request = self.context.get("request")
         write_audit_log(
             actor=self.user,
             action=AuditAction.LOGIN,
             target=self.user,
             description=f"User {self.user.username} logged in",
             metadata={
-                "login_method": "jwt",
+                "login_method": self.login_method,
                 "ip_address": request.META.get("REMOTE_ADDR", "") if request else "",
                 "user_agent": request.META.get("HTTP_USER_AGENT", "") if request else "",
             },
         )
 
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        self._write_login_audit()
+        return data
+
+
+class ClientFrontendTokenObtainPairSerializer(AuditTokenObtainPairSerializer):
+    username = serializers.CharField(write_only=True, required=False)
+    email = serializers.EmailField(write_only=True, required=False)
+    login_method = "jwt_client_frontend"
+    default_error_messages = {
+        "no_active_account": "No active account found with the given credentials.",
+        "client_role_required": "Only client users can sign in to the client dashboard.",
+    }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields[self.username_field].required = False
+
+    def validate(self, attrs):
+        email = attrs.pop("email", None)
+        username = attrs.get(self.username_field)
+
+        if email and not username:
+            user = User.objects.filter(email__iexact=email).only("username").first()
+            if not user:
+                raise AuthenticationFailed(
+                    self.error_messages["no_active_account"],
+                    code="no_active_account",
+                )
+            attrs[self.username_field] = user.username
+
+        if not attrs.get(self.username_field):
+            raise AuthenticationFailed(
+                self.error_messages["no_active_account"],
+                code="no_active_account",
+            )
+
+        data = TokenObtainPairSerializer.validate(self, attrs)
+        if self.user.role != RoleChoices.CLIENT:
+            raise AuthenticationFailed(
+                self.error_messages["client_role_required"],
+                code="client_role_required",
+            )
+        self._write_login_audit()
         return data
